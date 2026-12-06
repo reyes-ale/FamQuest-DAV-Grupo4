@@ -1,0 +1,60 @@
+
+services:
+  # DB - PostgreSQL
+  db:
+    image: postgres:16
+    container_name: famquest-db
+    environment:
+      POSTGRES_USER: famquest
+      POSTGRES_PASSWORD: famquest
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./db:/docker-entrypoint-initdb.d
+      - postgres_data:/var/lib/postgresql/data
+
+  # usuarios
+  usuarios:
+    build:
+      context: .
+      dockerfile: services/usuarios/Dockerfile
+    ports:
+      - "3001:3001"
+    environment:
+      PORT: 3001
+      DATABASE_URL: postgres://famquest:famquest@db:5432/usuarios_db
+    depends_on:
+      - db
+
+  # tareas
+  tareas:
+    build:
+      context: .
+      dockerfile: services/tareas/Dockerfile
+    ports:
+      - "3002:3002"
+    environment:
+      PORT: 3002
+      DATABASE_URL: postgres://famquest:famquest@db:5432/tareas_db
+      USUARIOS_URL: http://usuarios:3001/famquest/v1
+    depends_on:
+      - db
+      - usuarios
+
+  # recompensas
+  recompensas:
+    build:
+      context: .
+      dockerfile: services/recompensas/Dockerfile
+    ports:
+      - "3003:3003"
+    environment:
+      PORT: 3003
+      DATABASE_URL: postgres://famquest:famquest@db:5432/recompensas_db
+      USUARIOS_URL: http://usuarios:3001/famquest/v1
+    depends_on:
+      - db
+      - usuarios
+      
+volumes:
+  postgres_data:
