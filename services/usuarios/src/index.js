@@ -5,6 +5,7 @@ const YAML = require('yamljs');
 const pool = require('./db');
 const swaggerUi = require('swagger-ui-express');
 const sesionesRoutes = require('./routes/sesiones.routes');
+const padresRoutes = require('./routes/padres.routes');
 require('dotenv').config();
 
 const app = express();
@@ -14,6 +15,7 @@ const PORT = process.env.PORT || 3001;
 app.use(cors());
 app.use(express.json());
 app.use('/famquest/v1/sesiones', sesionesRoutes);
+app.use('/famquest/v1/padres', padresRoutes);
 
 // Swagger
 const swaggerDocument = YAML.load(
