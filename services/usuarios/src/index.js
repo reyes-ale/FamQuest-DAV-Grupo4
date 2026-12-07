@@ -7,6 +7,8 @@ const swaggerUi = require('swagger-ui-express');
 const sesionesRoutes = require('./routes/sesiones.routes');
 const familiasRoutes = require('./routes/familias.routes');
 const padresRoutes = require('./routes/padres.routes');
+const hijosRoutes = require('./routes/hijos.routes');
+const avataresRoutes = require('./routes/avatares.routes');
 require('dotenv').config();
 
 const app = express();
@@ -18,6 +20,8 @@ app.use(express.json());
 app.use('/famquest/v1/sesiones', sesionesRoutes);
 app.use('/famquest/v1/padres', padresRoutes);
 app.use('/famquest/v1/familias', familiasRoutes);
+app.use('/famquest/v1', hijosRoutes);
+app.use('/famquest/v1', avataresRoutes);
 
 // Swagger
 const swaggerDocument = YAML.load(
