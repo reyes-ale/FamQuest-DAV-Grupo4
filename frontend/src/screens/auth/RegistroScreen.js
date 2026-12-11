@@ -1,113 +1,70 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { registrarPadre } from "../../api/usuarios";
+import React, { useState } from 'react';
+import { Text, Alert, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import Boton, { COLORES } from '../../components/Boton';
+import Campo from '../../components/Campo';
+import { registrarPadre, mensajeError } from '../../api/usuarios';
 
-export default function RegistroScreen() {
-  const navigate = useNavigate();
+const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  const [formulario, setFormulario] = useState({
-    nombre: "",
-    correo: "",
-    contrasena: "",
-    telefono: "",
-  });
-
-  const [error, setError] = useState("");
+// Registro de un padre (los hijos los crea el padre desde la pestaña Hijos)
+export default function RegistroScreen({ onIrALogin }) {
+  const [form, setForm] = useState({ nombre: '', correo: '', contrasena: '', telefono: '' });
   const [cargando, setCargando] = useState(false);
 
-  function handleChange(e) {
-    const { name, value } = e.target;
+  const cambiar = (campo) => (valor) => setForm((actual) => ({ ...actual, [campo]: valor }));
 
-    setFormulario((actual) => ({
-      ...actual,
-      [name]: value,
-    }));
-  }
+  const registrar = async () => {
+    if (!form.nombre.trim() || !form.correo.trim() || !form.contrasena) {
+      return Alert.alert('Faltan datos', 'Nombre, correo y contraseña son obligatorios.');
+    }
+    if (!CORREO_VALIDO.test(form.correo.trim())) {
+      return Alert.alert('Correo inválido', 'Revisa el formato del correo.');
+    }
+    if (form.contrasena.length < 4) {
+      return Alert.alert('Contraseña muy corta', 'Usa al menos 4 caracteres.');
+    }
 
-  async function handleSubmit(e) {
-    e.preventDefault();
-    setError("");
     setCargando(true);
-
     try {
-      await registrarPadre(formulario);
-
-      alert("¡Registro exitoso! Ahora puedes iniciar sesión.");
-      navigate("/login");
-    } catch (err) {
-      setError(err.message || "No se pudo completar el registro.");
+      await registrarPadre({
+        nombre: form.nombre.trim(),
+        correo: form.correo.trim().toLowerCase(),
+        contrasena: form.contrasena,
+        telefono: form.telefono.trim()
+      });
+      Alert.alert('¡Cuenta creada!', 'Ahora inicia sesión con tu correo y contraseña.');
+      onIrALogin();
+    } catch (e) {
+      Alert.alert('No se pudo registrar', mensajeError(e));
     } finally {
       setCargando(false);
     }
-  }
+  };
 
   return (
-    <main>
-      <h1>Crear cuenta de padre</h1>
-      <p>Regístrate para comenzar a utilizar FamQuest.</p>
+    <KeyboardAvoidingView style={estilos.pantalla} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={estilos.contenido} keyboardShouldPersistTaps="handled">
+        <Text style={estilos.titulo}>Crear cuenta de padre</Text>
+        <Text style={estilos.sub}>Después podrás crear tu familia y agregar a tus hijos.</Text>
 
-      <form onSubmit={handleSubmit}>
-        <div>
-          <label htmlFor="nombre">Nombre completo</label>
-          <input
-            id="nombre"
-            name="nombre"
-            type="text"
-            value={formulario.nombre}
-            onChange={handleChange}
-            required
-          />
-        </div>
+        <Campo etiqueta="Nombre completo" value={form.nombre} onChangeText={cambiar('nombre')} />
+        <Campo etiqueta="Correo electrónico" value={form.correo} onChangeText={cambiar('correo')}
+          keyboardType="email-address" autoCapitalize="none" />
+        <Campo etiqueta="Contraseña" value={form.contrasena} onChangeText={cambiar('contrasena')} secureTextEntry />
+        <Campo etiqueta="Teléfono (opcional)" value={form.telefono} onChangeText={cambiar('telefono')}
+          keyboardType="phone-pad" />
 
-        <div>
-          <label htmlFor="correo">Correo electrónico</label>
-          <input
-            id="correo"
-            name="correo"
-            type="email"
-            value={formulario.correo}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div>
-          <label htmlFor="contrasena">Contraseña</label>
-          <input
-            id="contrasena"
-            name="contrasena"
-            type="password"
-            value={formulario.contrasena}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div>
-          <label htmlFor="telefono">Teléfono</label>
-          <input
-            id="telefono"
-            name="telefono"
-            type="tel"
-            value={formulario.telefono}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        {error && <p role="alert">{error}</p>}
-
-        <button type="submit" disabled={cargando}>
-          {cargando ? "Registrando..." : "Crear cuenta"}
-        </button>
-      </form>
-
-      <p>
-        ¿Ya tienes cuenta?{" "}
-        <button type="button" onClick={() => navigate("/login")}>
-          Iniciar sesión
-        </button>
-      </p>
-    </main>
+        <Boton titulo={cargando ? 'Registrando...' : 'Crear cuenta'} onPress={registrar}
+          deshabilitado={cargando} style={{ marginTop: 8 }} />
+        <Boton titulo="Ya tengo cuenta" variante="secundario" onPress={onIrALogin} style={{ marginTop: 12 }} />
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
+
+const estilos = StyleSheet.create({
+  pantalla: { flex: 1, backgroundColor: COLORES.fondo },
+  contenido: { flexGrow: 1, justifyContent: 'center', padding: 24 },
+  titulo: { fontSize: 26, fontWeight: '800', color: COLORES.texto },
+  sub: { color: COLORES.suave, marginBottom: 24, marginTop: 4 }
+});
