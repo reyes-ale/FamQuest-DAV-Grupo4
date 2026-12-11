@@ -3,14 +3,13 @@ import { View, Text, FlatList, Alert, StyleSheet, RefreshControl } from 'react-n
 import { useFocusEffect } from '@react-navigation/native';
 import Boton, { COLORES } from '../../components/Boton';
 import Tarjeta from '../../components/Tarjeta';
-import { ID_HIJO_PRUEBA, ID_PADRE_PRUEBA } from '../../api/config';
+import { useSesion } from '../../context/SesionContext';
 import {
   listarRecompensas, canjearRecompensa, historialCanjes, puntosDelHijo, mensajeError
 } from '../../api/recompensas';
 
 export default function TiendaScreen() {
-  const idHijo = ID_HIJO_PRUEBA;
-  const idPadre = ID_PADRE_PRUEBA;
+  const { idUsuario: idHijo, idPadre } = useSesion();
   const [recompensas, setRecompensas] = useState([]);
   const [canjes, setCanjes] = useState([]);
   const [puntos, setPuntos] = useState(null);
