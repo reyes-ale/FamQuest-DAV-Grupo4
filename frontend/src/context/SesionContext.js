@@ -1,43 +1,46 @@
-
-import { createContext, useContext, useState } from "react";
-import { iniciarSesion } from "../api/usuarios";
+import React, { createContext, useContext, useState } from 'react';
+import { iniciarSesion } from '../api/usuarios';
 
 const SesionContext = createContext(null);
 
+// Datos del usuario que inició sesión:
+// { idUsuario, nombre, correo, rol, idFamilia, idPadre }
 export function SesionProvider({ children }) {
-  const [sesion, setSesion] = useState({
-    idUsuario: null,
-    rol: null,
-  });
+  const [usuario, setUsuario] = useState(null);
 
-  // Inicio de sesion y guardar los datos del usuario
   async function login(correo, contrasena) {
-    const usuario = await iniciarSesion(correo, contrasena);
-
-    setSesion({
-      idUsuario: usuario.idUsuario,
-      rol: usuario.rol,
-    });
-
-    return usuario;
+    const datos = await iniciarSesion(correo.trim().toLowerCase(), contrasena);
+    setUsuario(datos);
+    return datos;
   }
 
-  // Cerrar sesión
   function logout() {
-    setSesion({
-      idUsuario: null,
-      rol: null,
-    });
+    setUsuario(null);
+  }
+
+  // Se usa cuando el padre crea su familia después de registrarse
+  function asignarFamilia(idFamilia) {
+    setUsuario((actual) => ({ ...actual, idFamilia }));
+  }
+
+  // Se usa cuando el padre edita su perfil
+  function actualizarDatos(datos) {
+    setUsuario((actual) => ({ ...actual, ...datos }));
   }
 
   return (
     <SesionContext.Provider
       value={{
-        idUsuario: sesion.idUsuario,
-        rol: sesion.rol,
+        usuario,
+        idUsuario: usuario?.idUsuario ?? null,
+        rol: usuario?.rol ?? null,
+        idFamilia: usuario?.idFamilia ?? null,
+        idPadre: usuario?.idPadre ?? null,
+        autenticado: usuario !== null,
         login,
         logout,
-        autenticado: sesion.idUsuario !== null,
+        asignarFamilia,
+        actualizarDatos
       }}
     >
       {children}
@@ -45,15 +48,11 @@ export function SesionProvider({ children }) {
   );
 }
 
-// Hook de sesion para cualquier pantalla
+// Hook para leer la sesión desde cualquier pantalla
 export function useSesion() {
   const context = useContext(SesionContext);
-
   if (!context) {
-    throw new Error(
-      "useSesion debe utilizarse dentro de un SesionProvider"
-    );
+    throw new Error('useSesion debe utilizarse dentro de un SesionProvider');
   }
-
   return context;
 }
