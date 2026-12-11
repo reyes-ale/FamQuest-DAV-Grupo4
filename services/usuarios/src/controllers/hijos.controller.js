@@ -268,10 +268,65 @@ const eliminarHijo = async (req, res) => {
     }
 };
 
+// Sumar o restar puntos a un hijo (lo usan los servicios de Tareas y Recompensas)
+// Body: { delta, experiencia }  -> delta negativo para restar puntos
+const modificarPuntos = async (req, res) => {
+    const { idHijo } = req.params;
+    const delta = Number(req.body.delta);
+    const experiencia = Number(req.body.experiencia || 0);
+
+    if (!Number.isInteger(delta) || !Number.isInteger(experiencia) || experiencia < 0) {
+        return res.status(400).json({
+            mensaje: 'delta debe ser un número entero y experiencia un entero positivo'
+        });
+    }
+
+    try {
+        const existe = await pool.query(
+            'SELECT puntos_actuales FROM hijos WHERE id_usuario = $1',
+            [idHijo]
+        );
+
+        if (existe.rows.length === 0) {
+            return res.status(404).json({ mensaje: 'Hijo no encontrado' });
+        }
+
+        // Solo actualiza si los puntos no quedan negativos
+        const resultado = await pool.query(
+            `UPDATE hijos
+             SET puntos_actuales = puntos_actuales + $1,
+                 experiencia = experiencia + $2
+             WHERE id_usuario = $3 AND puntos_actuales + $1 >= 0
+             RETURNING id_usuario, id_familia, puntos_actuales, experiencia`,
+            [delta, experiencia, idHijo]
+        );
+
+        if (resultado.rows.length === 0) {
+            return res.status(409).json({
+                mensaje: 'El hijo no tiene suficientes puntos'
+            });
+        }
+
+        const hijo = resultado.rows[0];
+
+        return res.status(200).json({
+            idUsuario: hijo.id_usuario,
+            idFamilia: hijo.id_familia,
+            puntosActuales: hijo.puntos_actuales,
+            experiencia: hijo.experiencia
+        });
+
+    } catch (error) {
+        console.error('Error al modificar puntos:', error);
+        return res.status(500).json({ mensaje: 'Error al modificar los puntos' });
+    }
+};
+
 module.exports = {
     crearHijo,
     listarHijos,
     obtenerHijo,
     actualizarHijo,
-    eliminarHijo
+    eliminarHijo,
+    modificarPuntos
 };
