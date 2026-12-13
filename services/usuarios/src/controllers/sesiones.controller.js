@@ -38,12 +38,49 @@ const iniciarSesion = async (req, res) => {
             });
         }
 
+        // Familia del usuario: el hijo la tiene en su tabla, el padre en familia_miembros
+        let idFamilia = null;
+        let idPadre = usuario.rol === 'PADRE' ? usuario.id_usuario : null;
+
+        if (usuario.rol === 'HIJO') {
+            const hijo = await pool.query(
+                'SELECT id_familia FROM hijos WHERE id_usuario = $1',
+                [usuario.id_usuario]
+            );
+            idFamilia = hijo.rows[0]?.id_familia ?? null;
+
+            // Padre de la familia que da la recompensa
+            if (idFamilia) {
+                const padre = await pool.query(
+                    `SELECT fm.id_usuario
+                     FROM familia_miembros fm
+                     INNER JOIN usuarios u ON fm.id_usuario = u.id_usuario
+                     WHERE fm.id_familia = $1 AND u.rol = 'PADRE'
+                     ORDER BY fm.id_usuario
+                     LIMIT 1`,
+                    [idFamilia]
+                );
+                idPadre = padre.rows[0]?.id_usuario ?? null;
+            }
+        } else {
+            const familia = await pool.query(
+                `SELECT id_familia FROM familia_miembros
+                 WHERE id_usuario = $1
+                 ORDER BY id_familia
+                 LIMIT 1`,
+                [usuario.id_usuario]
+            );
+            idFamilia = familia.rows[0]?.id_familia ?? null;
+        }
+
         return res.status(200).json({
             idUsuario: usuario.id_usuario,
             nombre: usuario.nombre,
             correo: usuario.correo,
             rol: usuario.rol,
-            fechaRegistro: usuario.fecha_registro
+            fechaRegistro: usuario.fecha_registro,
+            idFamilia,
+            idPadre
         });
 
     } catch (error) {

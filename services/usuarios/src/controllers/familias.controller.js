@@ -2,24 +2,51 @@ const pool = require('../db');
 const crypto = require('crypto');
 
 // Crear una familia
+// Si se envía idPadre, el padre queda agregado como miembro en la misma operación
 const crearFamilia = async (req, res) => {
-    try {
-        const { nombre } = req.body;
+    const { nombre, idPadre } = req.body;
 
-        if (!nombre || !nombre.trim()) {
-            return res.status(400).json({
-                mensaje: 'El nombre de la familia es obligatorio'
-            });
+    if (!nombre || !nombre.trim()) {
+        return res.status(400).json({
+            mensaje: 'El nombre de la familia es obligatorio'
+        });
+    }
+
+    const client = await pool.connect();
+
+    try {
+        await client.query('BEGIN');
+
+        if (idPadre) {
+            const padre = await client.query(
+                'SELECT id_usuario FROM padres WHERE id_usuario = $1',
+                [idPadre]
+            );
+
+            if (padre.rows.length === 0) {
+                await client.query('ROLLBACK');
+                return res.status(404).json({ mensaje: 'Padre no encontrado' });
+            }
         }
 
         const codigoInvitacion = crypto.randomBytes(5).toString('hex').toUpperCase();
 
-        const resultado = await pool.query(
+        const resultado = await client.query(
             `INSERT INTO familias (nombre, codigo_invitacion)
              VALUES ($1, $2)
              RETURNING id_familia, nombre, codigo_invitacion`,
             [nombre.trim(), codigoInvitacion]
         );
+
+        if (idPadre) {
+            await client.query(
+                `INSERT INTO familia_miembros (id_familia, id_usuario)
+                 VALUES ($1, $2)`,
+                [resultado.rows[0].id_familia, idPadre]
+            );
+        }
+
+        await client.query('COMMIT');
 
         return res.status(201).json({
             idFamilia: resultado.rows[0].id_familia,
@@ -28,10 +55,13 @@ const crearFamilia = async (req, res) => {
         });
 
     } catch (error) {
+        await client.query('ROLLBACK');
         console.error('Error al crear familia:', error);
         return res.status(500).json({
             mensaje: 'Error al crear la familia'
         });
+    } finally {
+        client.release();
     }
 };
 

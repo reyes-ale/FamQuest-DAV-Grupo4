@@ -5,7 +5,7 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import Boton, { COLORES } from '../../components/Boton';
 import Tarjeta from '../../components/Tarjeta';
-import { ID_PADRE_PRUEBA } from '../../api/config';
+import { useSesion } from '../../context/SesionContext';
 import {
   listarRecompensas, crearRecompensa, editarRecompensa,
   cambiarDisponibilidad, eliminarRecompensa, mensajeError
@@ -14,7 +14,7 @@ import {
 const FORM_VACIO = { nombre: '', descripcion: '', costoPuntos: '' };
 
 export default function RecompensasScreen() {
-  const idPadre = ID_PADRE_PRUEBA; // TODO: useSesion().idUsuario cuando exista el login
+  const { idUsuario: idPadre } = useSesion();
   const [recompensas, setRecompensas] = useState([]);
   const [cargando, setCargando] = useState(false);
   const [modal, setModal] = useState(false);

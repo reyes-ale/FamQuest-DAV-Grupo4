@@ -6,7 +6,8 @@ const {
     listarHijos,
     obtenerHijo,
     actualizarHijo,
-    eliminarHijo
+    eliminarHijo,
+    modificarPuntos
 } = require('../controllers/hijos.controller');
 
 router.post('/familias/:idFamilia/hijos', crearHijo);
@@ -15,5 +16,6 @@ router.get('/familias/:idFamilia/hijos', listarHijos);
 router.get('/hijos/:idHijo', obtenerHijo);
 router.put('/hijos/:idHijo', actualizarHijo);
 router.delete('/hijos/:idHijo', eliminarHijo);
+router.patch('/hijos/:idHijo/puntos', modificarPuntos);
 
 module.exports = router;
