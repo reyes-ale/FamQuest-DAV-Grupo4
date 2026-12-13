@@ -1,0 +1,98 @@
+# Servicio tareas: Deployment + Service (puerto 3002)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tareas
+  namespace: famquest
+  labels:
+    app.kubernetes.io/name: tareas
+    app.kubernetes.io/part-of: famquest
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: tareas
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: tareas
+        app.kubernetes.io/part-of: famquest
+    spec:
+      containers:
+        - name: tareas
+          # Reemplazar ingridcarolina2003 por el usuario real de Docker Hub (ver README)
+          image: ingridcarolina2003/famquest-tareas:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3002
+          env:
+            - name: PORT
+              value: "3002"
+            - name: DB_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: famquest-config
+                  key: DB_HOST
+            - name: DB_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: famquest-config
+                  key: DB_PORT
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: famquest-db-secret
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: famquest-db-secret
+                  key: POSTGRES_PASSWORD
+            # $(VAR) se resuelve con las variables definidas arriba (el orden importa)
+            - name: DATABASE_URL
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(DB_HOST):$(DB_PORT)/tareas_db
+            - name: USUARIOS_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: famquest-config
+                  key: USUARIOS_URL
+          readinessProbe:
+            httpGet:
+              path: /famquest/v1/health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /famquest/v1/health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tareas
+  namespace: famquest
+  labels:
+    app.kubernetes.io/name: tareas
+    app.kubernetes.io/part-of: famquest
+spec:
+  # LoadBalancer: en Rancher Desktop queda accesible en localhost:3002 (mismos puertos que docker-compose).
+  # Si el clúster no soporta LoadBalancer, usar "kubectl port-forward" (ver README).
+  type: LoadBalancer
+  selector:
+    app.kubernetes.io/name: tareas
+  ports:
+    - name: http
+      port: 3002
+      targetPort: http

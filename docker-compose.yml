@@ -1,6 +1,12 @@
+# FamQuest - Docker Compose (desarrollo local)
+# Construir y publicar en Docker Hub:
+#   docker compose build
+#   docker login
+#   docker compose push
+# Las imágenes se llaman <DOCKERHUB_USER>/famquest-<servicio>:<TAG> (valores en el archivo .env, ver .env.example)
 
 services:
-  # DB - PostgreSQL
+  # DB - PostgreSQL (crea las 3 bases con los scripts de ./db la primera vez que arranca con volumen vacío)
   db:
     image: postgres:16
     container_name: famquest-db
@@ -10,11 +16,17 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - ./db:/docker-entrypoint-initdb.d
+      - ./db:/docker-entrypoint-initdb.d:ro
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U famquest -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   # usuarios
   usuarios:
+    image: ${DOCKERHUB_USER:-famquest}/famquest-usuarios:${TAG:-1.0.0}
     build:
       context: .
       dockerfile: services/usuarios/Dockerfile
@@ -24,10 +36,12 @@ services:
       PORT: 3001
       DATABASE_URL: postgres://famquest:famquest@db:5432/usuarios_db
     depends_on:
-      - db
+      db:
+        condition: service_healthy
 
   # tareas
   tareas:
+    image: ${DOCKERHUB_USER:-famquest}/famquest-tareas:${TAG:-1.0.0}
     build:
       context: .
       dockerfile: services/tareas/Dockerfile
@@ -38,11 +52,14 @@ services:
       DATABASE_URL: postgres://famquest:famquest@db:5432/tareas_db
       USUARIOS_URL: http://usuarios:3001/famquest/v1
     depends_on:
-      - db
-      - usuarios
+      db:
+        condition: service_healthy
+      usuarios:
+        condition: service_started
 
   # recompensas
   recompensas:
+    image: ${DOCKERHUB_USER:-famquest}/famquest-recompensas:${TAG:-1.0.0}
     build:
       context: .
       dockerfile: services/recompensas/Dockerfile
@@ -53,8 +70,10 @@ services:
       DATABASE_URL: postgres://famquest:famquest@db:5432/recompensas_db
       USUARIOS_URL: http://usuarios:3001/famquest/v1
     depends_on:
-      - db
-      - usuarios
-      
+      db:
+        condition: service_healthy
+      usuarios:
+        condition: service_started
+
 volumes:
   postgres_data:

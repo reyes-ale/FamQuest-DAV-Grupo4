@@ -1,0 +1,13 @@
+# Variables no sensibles compartidas por los servicios.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: famquest-config
+  namespace: famquest
+  labels:
+    app.kubernetes.io/part-of: famquest
+data:
+  DB_HOST: db
+  DB_PORT: "5432"
+  # Los servicios Tareas y Recompensas llaman a Usuarios por el nombre DNS del Service
+  USUARIOS_URL: http://usuarios:3001/famquest/v1

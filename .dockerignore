@@ -1,0 +1,13 @@
+# El contexto de build es la raíz del repo (ver docker-compose.yml): se excluye lo que no va en las imágenes
+**/node_modules
+.git
+.gitignore
+.env
+.env.*
+frontend
+k8s
+scripts
+db
+docs/*.pdf
+**/*.log
+README.md

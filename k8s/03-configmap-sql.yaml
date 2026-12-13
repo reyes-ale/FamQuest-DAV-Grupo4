@@ -1,0 +1,277 @@
+# ConfigMap con los scripts SQL de ../db (se montan en /docker-entrypoint-initdb.d de PostgreSQL).
+# GENERADO: si cambia algún archivo de db/, regenerar con: python scripts/generar-configmap-sql.py
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: db-init-scripts
+  namespace: famquest
+  labels:
+    app.kubernetes.io/part-of: famquest
+data:
+  00-crear-bases.sql: |
+    -- db usuarios
+    CREATE DATABASE usuarios_db;
+
+    -- db tareas
+    CREATE DATABASE tareas_db;
+
+    -- db recompensas
+    CREATE DATABASE recompensas_db;
+  01-usuarios.sql: |
+    -- FAMQUEST - BASE DE DATOS DEL SERVICIO USUARIOS
+    \connect usuarios_db
+
+    -- tabla Usuarios
+
+    CREATE TABLE IF NOT EXISTS usuarios (
+        id_usuario SERIAL PRIMARY KEY,
+        nombre VARCHAR(100) NOT NULL,
+        correo VARCHAR(150) NOT NULL UNIQUE,
+        contrasena VARCHAR(255) NOT NULL,
+        rol VARCHAR(10) NOT NULL
+            CHECK (rol IN ('PADRE', 'HIJO')),
+        fecha_registro TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+
+    -- tabla padres
+    CREATE TABLE IF NOT EXISTS padres (
+        id_usuario INTEGER PRIMARY KEY,
+        telefono VARCHAR(20),
+
+        CONSTRAINT fk_padres_usuario
+            FOREIGN KEY (id_usuario)
+            REFERENCES usuarios(id_usuario)
+            ON DELETE CASCADE
+    );
+
+
+    -- tabla familias
+    CREATE TABLE IF NOT EXISTS familias (
+        id_familia SERIAL PRIMARY KEY,
+        nombre VARCHAR(100) NOT NULL,
+        codigo_invitacion VARCHAR(20) NOT NULL UNIQUE
+    );
+
+
+
+    -- tabla hijos
+    CREATE TABLE IF NOT EXISTS hijos (
+        id_usuario INTEGER PRIMARY KEY,
+        id_familia INTEGER,
+        fecha_nacimiento DATE NOT NULL,
+        puntos_actuales INTEGER NOT NULL DEFAULT 0
+            CHECK (puntos_actuales >= 0),
+        experiencia INTEGER NOT NULL DEFAULT 0
+            CHECK (experiencia >= 0),
+
+        CONSTRAINT fk_hijos_usuario
+            FOREIGN KEY (id_usuario)
+            REFERENCES usuarios(id_usuario)
+            ON DELETE CASCADE,
+
+        CONSTRAINT fk_hijos_familia
+            FOREIGN KEY (id_familia)
+            REFERENCES familias(id_familia)
+            ON DELETE SET NULL
+    );
+
+
+    -- relacion familia - miembros
+    CREATE TABLE IF NOT EXISTS familia_miembros (
+        id_familia INTEGER NOT NULL,
+        id_usuario INTEGER NOT NULL,
+
+        PRIMARY KEY (id_familia, id_usuario),
+
+        CONSTRAINT fk_miembros_familia
+            FOREIGN KEY (id_familia)
+            REFERENCES familias(id_familia)
+            ON DELETE CASCADE,
+
+        CONSTRAINT fk_miembros_usuario
+            FOREIGN KEY (id_usuario)
+            REFERENCES usuarios(id_usuario)
+            ON DELETE CASCADE
+    );
+
+
+
+    -- tabla avatares
+    CREATE TABLE IF NOT EXISTS avatares (
+        id_avatar SERIAL PRIMARY KEY,
+        id_hijo INTEGER NOT NULL UNIQUE,
+        imagen_base VARCHAR(255),
+        color VARCHAR(50),
+        accesorios TEXT,
+
+        CONSTRAINT fk_avatares_hijo
+            FOREIGN KEY (id_hijo)
+            REFERENCES hijos(id_usuario)
+            ON DELETE CASCADE
+    );
+
+
+
+  02-tareas.sql: |
+    -- FAMQUEST - BASE DE DATOS DEL SERVICIO TAREAS
+    \connect tareas_db
+
+    -- 1. TABLA DE TAREAS
+    CREATE TABLE IF NOT EXISTS tareas (
+        id_tarea SERIAL PRIMARY KEY,
+        id_hijo INTEGER NOT NULL,
+        id_padre INTEGER NOT NULL,
+        titulo VARCHAR(150) NOT NULL,
+        descripcion TEXT,
+        fecha_limite DATE,
+        puntos INTEGER NOT NULL DEFAULT 0 CHECK (puntos >= 0),
+
+        tipo VARCHAR(20) NOT NULL
+            CHECK (tipo IN ('HOGAR', 'EDUCATIVA')),
+
+        estado VARCHAR(20) NOT NULL DEFAULT 'PENDIENTE'
+            CHECK (estado IN (
+                'PENDIENTE',
+                'EN_REVISION',
+                'APROBADA',
+                'RECHAZADA',
+                'VENCIDA'
+            )),
+
+        evidencia TEXT,
+        comentario TEXT
+    );
+
+    -- 2. TABLA DE DESAFIOS
+    CREATE TABLE IF NOT EXISTS desafios (
+        id_desafio SERIAL PRIMARY KEY,
+        id_tarea INTEGER NOT NULL
+            REFERENCES tareas(id_tarea) ON DELETE CASCADE,
+
+        periodicidad VARCHAR(30) NOT NULL,
+        puntos_bonus INTEGER NOT NULL DEFAULT 0
+            CHECK (puntos_bonus >= 0),
+
+        fecha_inicio DATE NOT NULL,
+        fecha_fin DATE NOT NULL,
+
+        CHECK (fecha_fin >= fecha_inicio)
+    );
+
+    -- 3. TABLA DE NIVELES
+    CREATE TABLE IF NOT EXISTS niveles (
+        numero INTEGER PRIMARY KEY,
+        nombre VARCHAR(50) NOT NULL,
+        puntos_requeridos INTEGER NOT NULL UNIQUE
+            CHECK (puntos_requeridos >= 0)
+    );
+
+    -- 4. TABLA DE INSIGNIAS
+    CREATE TABLE IF NOT EXISTS insignias (
+        id_insignia SERIAL PRIMARY KEY,
+        nombre VARCHAR(100) NOT NULL,
+        descripcion TEXT,
+        icono VARCHAR(255),
+        criterio TEXT
+    );
+
+    -- 5. TABLA DE INSIGNIAS OBTENIDAS
+    CREATE TABLE IF NOT EXISTS insignias_obtenidas (
+        id_hijo INTEGER NOT NULL,
+        id_insignia INTEGER NOT NULL
+            REFERENCES insignias(id_insignia) ON DELETE CASCADE,
+
+        fecha_obtencion DATE NOT NULL DEFAULT CURRENT_DATE,
+
+        PRIMARY KEY (id_hijo, id_insignia)
+    );
+
+    -- ==========================================
+    -- NIVELES DE EJEMPLO
+    -- ==========================================
+
+    INSERT INTO niveles (numero, nombre, puntos_requeridos)
+    VALUES
+        (1, 'Principiante', 0),
+        (2, 'Explorador', 100),
+        (3, 'Aventurero', 250),
+        (4, 'Experto', 500),
+        (5, 'Maestro', 1000)
+    ON CONFLICT (numero) DO NOTHING;
+  03-recompensas.sql: |
+    -- Base de datos del servicio Recompensas
+    \connect recompensas_db
+
+    -- tabla recompensas (id_padre es un número normal: no hay FK entre servicios)
+    CREATE TABLE IF NOT EXISTS recompensas (
+        id_recompensa SERIAL PRIMARY KEY,
+        id_padre INTEGER NOT NULL,
+        nombre VARCHAR(100) NOT NULL,
+        descripcion TEXT,
+        costo_puntos INTEGER NOT NULL CHECK (costo_puntos > 0),
+        disponible BOOLEAN NOT NULL DEFAULT TRUE
+    );
+
+    -- tabla canjes
+    CREATE TABLE IF NOT EXISTS canjes (
+        id_canje SERIAL PRIMARY KEY,
+        id_hijo INTEGER NOT NULL,
+        id_recompensa INTEGER NOT NULL,
+        fecha_canje TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        puntos_gastados INTEGER NOT NULL CHECK (puntos_gastados > 0),
+        estado VARCHAR(20) NOT NULL DEFAULT 'PENDIENTE_ENTREGA'
+            CHECK (estado IN ('PENDIENTE_ENTREGA', 'ENTREGADO')),
+
+        CONSTRAINT fk_canjes_recompensa
+            FOREIGN KEY (id_recompensa)
+            REFERENCES recompensas(id_recompensa)
+            ON DELETE CASCADE
+    );
+
+    -- tabla minijuegos
+    CREATE TABLE IF NOT EXISTS minijuegos (
+        id_minijuego SERIAL PRIMARY KEY,
+        nombre VARCHAR(100) NOT NULL,
+        categoria VARCHAR(50) NOT NULL,
+        edad_minima INTEGER NOT NULL CHECK (edad_minima >= 0),
+        edad_maxima INTEGER NOT NULL,
+        puntos_bonus INTEGER NOT NULL DEFAULT 0 CHECK (puntos_bonus >= 0),
+        CHECK (edad_maxima >= edad_minima)
+    );
+
+    -- tabla partidas
+    CREATE TABLE IF NOT EXISTS partidas (
+        id_partida SERIAL PRIMARY KEY,
+        id_minijuego INTEGER NOT NULL,
+        id_hijo INTEGER NOT NULL,
+        fecha TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        puntaje INTEGER NOT NULL CHECK (puntaje >= 0),
+        bonificacion INTEGER NOT NULL DEFAULT 0 CHECK (bonificacion >= 0),
+
+        CONSTRAINT fk_partidas_minijuego
+            FOREIGN KEY (id_minijuego)
+            REFERENCES minijuegos(id_minijuego)
+            ON DELETE CASCADE
+    );
+
+    -- minijuegos de ejemplo
+    INSERT INTO minijuegos (nombre, categoria, edad_minima, edad_maxima, puntos_bonus)
+    SELECT * FROM (VALUES
+        ('Memoria de animales', 'MEMORIA',     3,  6, 10),
+        ('Colores y formas',    'LOGICA',      3,  6, 10),
+        ('Sumas rápidas',       'MATEMATICAS', 6, 10, 20),
+        ('Ordena las palabras', 'LENGUAJE',    6, 12, 20),
+        ('Tablas de multiplicar','MATEMATICAS', 8, 14, 30),
+        ('Países y capitales',  'GEOGRAFIA',   9, 14, 30)
+    ) AS v(nombre, categoria, edad_minima, edad_maxima, puntos_bonus)
+    WHERE NOT EXISTS (SELECT 1 FROM minijuegos);
+
+    -- recompensas de ejemplo (id_padre = 1 de prueba)
+    INSERT INTO recompensas (id_padre, nombre, descripcion, costo_puntos, disponible)
+    SELECT * FROM (VALUES
+        (1, '30 min de videojuegos', 'Media hora extra de videojuegos', 50, TRUE),
+        (1, 'Helado',                'Un helado a elección',            80, TRUE),
+        (1, 'Noche de película',     'Elegir la película familiar',    120, TRUE)
+    ) AS v(id_padre, nombre, descripcion, costo_puntos, disponible)
+    WHERE NOT EXISTS (SELECT 1 FROM recompensas);
