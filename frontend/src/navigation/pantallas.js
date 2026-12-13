@@ -1,18 +1,21 @@
-import Pendiente from '../components/Pendiente';
+
 import FamiliaScreen from '../screens/padre/FamiliaScreen';
 import HijosScreen from '../screens/padre/HijosScreen';
+import AsignarTareaScreen from '../screens/padre/AsignarTareaScreen';
+import RevisarTareasScreen from '../screens/padre/RevisarTareasScreen';
 import RecompensasScreen from '../screens/padre/RecompensasScreen';
+import MisTareasScreen from '../screens/hijo/MisTareasScreen';
 import TiendaScreen from '../screens/hijo/TiendaScreen';
 
 export const pantallasPadre = {
   Familia: FamiliaScreen,
   Hijos: HijosScreen,
-  Asignar: Pendiente, // screens/padre/AsignarTareaScreen.js (servicio Tareas)
-  Revisar: Pendiente, // screens/padre/RevisarTareasScreen.js (servicio Tareas)
+  Asignar: AsignarTareaScreen,
+  Revisar: RevisarTareasScreen,
   Recompensas: RecompensasScreen
 };
 
 export const pantallasHijo = {
-  Tareas: Pendiente, // screens/hijo/MisTareasScreen.js (servicio Tareas)
+  Tareas: MisTareasScreen,
   Tienda: TiendaScreen
 };

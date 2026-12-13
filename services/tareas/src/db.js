@@ -4,11 +4,7 @@ const pool = new Pool({
   connectionString: process.env.DATABASE_URL
 });
 
-// Comprobar conexión con PostgreSQL
-pool.on('connect', () => {
-  console.log('Conexión con PostgreSQL establecida');
-});
-
+// Detectar errores inesperados de PostgreSQL
 pool.on('error', (error) => {
   console.error('Error inesperado en PostgreSQL:', error);
 });
