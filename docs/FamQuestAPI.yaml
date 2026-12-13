@@ -858,6 +858,8 @@ components:
       type: object
       properties:
         idTarea: { type: integer, readOnly: true }
+        idHijo: { type: integer }
+        idPadre: { type: integer }
         titulo: { type: string }
         descripcion: { type: string }
         fechaLimite: { type: string, format: date }
