@@ -125,7 +125,6 @@ export default function HijosScreen() {
             <Text style={estilos.desc}>{edadDe(h.fechaNacimiento)} años</Text>
             <View style={estilos.fila}>
               <Text style={estilos.puntos}>{h.puntosActuales} puntos</Text>
-              <Text style={estilos.exp}>{h.experiencia} XP</Text>
             </View>
             <View style={estilos.fila}>
               <Boton titulo="Editar" variante="secundario" onPress={() => abrirEditar(h)} style={estilos.botonFila} />

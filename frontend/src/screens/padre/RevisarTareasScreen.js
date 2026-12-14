@@ -1,7 +1,7 @@
 
 import React, { useCallback, useState } from 'react';
 import {
-  View, Text, FlatList, Alert, StyleSheet, Modal, TextInput
+  View, Text, FlatList, Alert, StyleSheet, Modal, TextInput, Platform
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import Boton, { COLORES } from '../../components/Boton';
@@ -43,29 +43,50 @@ export default function RevisarTareasScreen() {
     cargar();
   }, [cargar]));
 
-  const aprobar = (tarea) => {
-    Alert.alert(
-      'Aprobar tarea',
-      `Â¿Aprobar "${tarea.titulo}"? Se otorgarÃ¡n ${tarea.puntos} puntos.`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Aprobar',
-          onPress: async () => {
-            try {
-              await cambiarEstadoTarea(tarea.idTarea, {
-                estado: 'APROBADA'
-              });
-              Alert.alert('Â¡Tarea aprobada!', 'Los puntos fueron otorgados.');
-              cargar();
-            } catch (error) {
-              Alert.alert('Error', mensajeError(error));
-            }
-          }
+  
+const aprobar = async (tarea) => {
+  const mensaje = `¿Aprobar "${tarea.titulo}"? Se otorgarán ${tarea.puntos} puntos.`;
+
+  // Web
+  if (Platform.OS === 'web') {
+    const confirmado = window.confirm(mensaje);
+    if (!confirmado) return;
+
+    try {
+      await cambiarEstadoTarea(tarea.idTarea, {
+        estado: 'APROBADA'
+      });
+
+      window.alert('¡Tarea aprobada! Los puntos fueron otorgados.');
+      cargar();
+    } catch (error) {
+      window.alert(mensajeError(error));
+    }
+
+    return;
+  }
+
+  // Confirmación para Android/iOS
+  Alert.alert('Aprobar tarea', mensaje, [
+    { text: 'Cancelar', style: 'cancel' },
+    {
+      text: 'Aprobar',
+      onPress: async () => {
+        try {
+          await cambiarEstadoTarea(tarea.idTarea, {
+            estado: 'APROBADA'
+          });
+
+          Alert.alert('¡Tarea aprobada!', 'Los puntos fueron otorgados.');
+          cargar();
+        } catch (error) {
+          Alert.alert('Error', mensajeError(error));
         }
-      ]
-    );
-  };
+      }
+    }
+  ]);
+};
+
 
   const abrirRechazo = (tarea) => {
     setTareaRechazo(tarea);
@@ -112,7 +133,7 @@ export default function RevisarTareasScreen() {
         ListEmptyComponent={
           !cargando && (
             <Text style={estilos.vacio}>
-              No hay tareas pendientes de revisiÃ³n.
+              No hay tareas pendientes de revision.
             </Text>
           )
         }
@@ -154,7 +175,7 @@ export default function RevisarTareasScreen() {
           <View style={estilos.modal}>
             <Text style={estilos.titulo}>Motivo del rechazo</Text>
             <Text style={estilos.descripcion}>
-              Explica quÃ© debe corregir el hijo.
+              Explica que debe corregir el hijo.
             </Text>
             <TextInput
               style={estilos.campo}

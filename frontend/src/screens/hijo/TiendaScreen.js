@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, FlatList, Alert, StyleSheet, RefreshControl } from 'react-native';
+import { View, Text, FlatList, Alert, Platform, StyleSheet, RefreshControl } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import Boton, { COLORES } from '../../components/Boton';
 import Tarjeta from '../../components/Tarjeta';
@@ -29,23 +29,54 @@ export default function TiendaScreen() {
 
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
 
-  const canjear = (r) =>
-    Alert.alert('Canjear', `¿Canjear "${r.nombre}" por ${r.costoPuntos} puntos?`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Canjear',
-        onPress: async () => {
-          try {
-            await canjearRecompensa(idHijo, r.idRecompensa);
-            Alert.alert('¡Listo!', 'Tu recompensa quedó pendiente de entrega.');
-          } catch (e) {
-            const sinPuntos = e.response?.status === 409;
-            Alert.alert(sinPuntos ? 'No te alcanzan los puntos' : 'Error', sinPuntos ? 'Completa más tareas para ganar puntos.' : mensajeError(e));
-          }
-          cargar();
-        }
-      }
-    ]);
+
+const procesarCanje = async (r) => {
+  try {
+    await canjearRecompensa(idHijo, r.idRecompensa);
+
+    if (Platform.OS === 'web') {
+      window.alert('¡Listo! Tu recompensa quedó pendiente de entrega.');
+    } else {
+      Alert.alert('¡Listo!', 'Tu recompensa quedó pendiente de entrega.');
+    }
+
+    await cargar();
+  } catch (e) {
+    const sinPuntos = e.response?.status === 409;
+    const titulo = sinPuntos ? 'No te alcanzan los puntos' : 'Error';
+    const mensaje = sinPuntos
+      ? 'Completa más tareas para ganar puntos.'
+      : mensajeError(e);
+
+    if (Platform.OS === 'web') {
+      window.alert(`${titulo}\n${mensaje}`);
+    } else {
+      Alert.alert(titulo, mensaje);
+    }
+
+    await cargar();
+  }
+};
+
+const canjear = (r) => {
+  const mensaje = `¿Canjear "${r.nombre}" por ${r.costoPuntos} puntos?`;
+
+  if (Platform.OS === 'web') {
+    if (window.confirm(mensaje)) {
+      procesarCanje(r);
+    }
+    return;
+  }
+
+  Alert.alert('Canjear', mensaje, [
+    { text: 'Cancelar', style: 'cancel' },
+    {
+      text: 'Canjear',
+      onPress: () => procesarCanje(r)
+    }
+  ]);
+};
+
 
   const alcanza = (r) => puntos === null || puntos >= r.costoPuntos;
 

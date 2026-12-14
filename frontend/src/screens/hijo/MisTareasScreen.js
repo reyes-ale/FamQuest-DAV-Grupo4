@@ -1,7 +1,7 @@
 
 import React, { useCallback, useState } from 'react';
 import {
-  View, Text, FlatList, TextInput, Alert,
+  View, Text, FlatList, TextInput, Alert, Platform,
   StyleSheet, Modal
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -30,7 +30,8 @@ export default function MisTareasScreen() {
         Array.isArray(resultado) ? resultado : resultado.tareas || []
       );
     } catch (error) {
-      Alert.alert('Error', mensajeError(error));
+      if (Platform.OS === 'web') window.alert(mensajeError(error));
+      else Alert.alert('Error', mensajeError(error));
     } finally {
       setCargando(false);
     }
@@ -42,7 +43,9 @@ export default function MisTareasScreen() {
 
   const enviarEvidencia = async () => {
     if (!evidencia.trim()) {
-      return Alert.alert('Falta la evidencia', 'Escribe cómo realizaste la tarea.');
+      if (Platform.OS === 'web') window.alert('Escribe cómo realizaste la tarea.');
+      else Alert.alert('Falta la evidencia', 'Escribe cómo realizaste la tarea.');
+      return;
     }
 
     try {
@@ -53,10 +56,17 @@ export default function MisTareasScreen() {
 
       setTareaSeleccionada(null);
       setEvidencia('');
-      Alert.alert('¡Enviada!', 'Tu tarea fue enviada para revisión.');
-      cargar();
+
+      if (Platform.OS === 'web') {
+        window.alert('¡Tu tarea fue enviada para revisión!');
+      } else {
+        Alert.alert('¡Enviada!', 'Tu tarea fue enviada para revisión.');
+      }
+
+      await cargar();
     } catch (error) {
-      Alert.alert('Error', mensajeError(error));
+      if (Platform.OS === 'web') window.alert(mensajeError(error));
+      else Alert.alert('Error', mensajeError(error));
     }
   };
 
@@ -107,10 +117,22 @@ export default function MisTareasScreen() {
               />
             )}
 
-            {item.estado === 'RECHAZADA' && !!item.comentario && (
-              <Text style={estilos.rechazo}>
-                Motivo del rechazo: {item.comentario}
-              </Text>
+            {item.estado === 'RECHAZADA' && (
+              <>
+                {!!item.comentario && (
+                  <Text style={estilos.rechazo}>
+                    Motivo del rechazo: {item.comentario}
+                  </Text>
+                )}
+                <Boton
+                  titulo="Corregir y reenviar"
+                  onPress={() => {
+                    setTareaSeleccionada(item);
+                    setEvidencia('');
+                  }}
+                  style={{ marginTop: 12 }}
+                />
+              </>
             )}
           </Tarjeta>
         )}
@@ -124,18 +146,27 @@ export default function MisTareasScreen() {
       >
         <View style={estilos.fondoModal}>
           <View style={estilos.modal}>
-            <Text style={estilos.titulo}>Enviar evidencia</Text>
+            <Text style={estilos.titulo}>
+              {tareaSeleccionada?.estado === 'RECHAZADA'
+                ? 'Corregir tarea'
+                : 'Enviar evidencia'}
+            </Text>
             <Text style={estilos.descripcion}>
-              Describe cómo completaste la tarea.
+              {tareaSeleccionada?.estado === 'RECHAZADA'
+                ? 'Realiza las correcciones indicadas y describe cómo completaste la tarea.'
+                : 'Describe cómo completaste la tarea.'}
             </Text>
             <TextInput
               style={estilos.campo}
               value={evidencia}
               onChangeText={setEvidencia}
-              placeholder="Ej. Ya ordené mi habitación..."
+              placeholder="Describe cómo realizaste la tarea..."
               multiline
             />
-            <Boton titulo="Enviar evidencia" onPress={enviarEvidencia} />
+            <Boton
+              titulo="Enviar evidencia"
+              onPress={enviarEvidencia}
+            />
             <Boton
               titulo="Cancelar"
               variante="secundario"

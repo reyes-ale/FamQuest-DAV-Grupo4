@@ -1,6 +1,7 @@
+
 import React, { useCallback, useState } from 'react';
 import {
-  View, Text, FlatList, Switch, TextInput, Modal, Alert, StyleSheet, RefreshControl
+  View, Text, FlatList, Switch, TextInput, Modal, Alert, Platform, StyleSheet, RefreshControl
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import Boton, { COLORES } from '../../components/Boton';
@@ -8,18 +9,24 @@ import Tarjeta from '../../components/Tarjeta';
 import { useSesion } from '../../context/SesionContext';
 import {
   listarRecompensas, crearRecompensa, editarRecompensa,
-  cambiarDisponibilidad, eliminarRecompensa, mensajeError
+  cambiarDisponibilidad, eliminarRecompensa, mensajeError,
+  historialCanjes, confirmarEntrega
 } from '../../api/recompensas';
+import { listarHijos } from '../../api/usuarios';
 
 const FORM_VACIO = { nombre: '', descripcion: '', costoPuntos: '' };
 
 export default function RecompensasScreen() {
-  const { idUsuario: idPadre } = useSesion();
+  const { idUsuario: idPadre, idFamilia } = useSesion();
   const [recompensas, setRecompensas] = useState([]);
   const [cargando, setCargando] = useState(false);
   const [modal, setModal] = useState(false);
-  const [editando, setEditando] = useState(null); // recompensa en edición o null
+  const [editando, setEditando] = useState(null);
   const [form, setForm] = useState(FORM_VACIO);
+
+  const [entregasVisible, setEntregasVisible] = useState(false);
+  const [entregas, setEntregas] = useState([]);
+  const [cargandoEntregas, setCargandoEntregas] = useState(false);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -59,7 +66,6 @@ export default function RecompensasScreen() {
   };
 
   const alternar = async (r, valor) => {
-    // actualización inmediata en pantalla; si falla se recarga
     setRecompensas((lista) => lista.map((x) => (x.idRecompensa === r.idRecompensa ? { ...x, disponible: valor } : x)));
     try {
       await cambiarDisponibilidad(r.idRecompensa, valor);
@@ -81,6 +87,58 @@ export default function RecompensasScreen() {
       }
     ]);
 
+  // --- Entregas pendientes ---
+  const cargarEntregas = useCallback(async () => {
+    if (!idFamilia) return;
+    setCargandoEntregas(true);
+    try {
+      const hijos = await listarHijos(idFamilia);
+      const resultados = await Promise.all(
+        hijos.map(async (hijo) => {
+          const canjes = await historialCanjes(hijo.idUsuario);
+          return canjes
+            .filter((c) => c.estado === 'PENDIENTE_ENTREGA')
+            .map((c) => ({ ...c, nombreHijo: hijo.nombre }));
+        })
+      );
+      setEntregas(resultados.flat());
+    } catch (e) {
+      if (Platform.OS === 'web') window.alert(mensajeError(e));
+      else Alert.alert('Error', mensajeError(e));
+    } finally {
+      setCargandoEntregas(false);
+    }
+  }, [idFamilia]);
+
+  const abrirEntregas = () => {
+    setEntregasVisible(true);
+    cargarEntregas();
+  };
+
+  const marcarEntregada = (canje) => {
+    const mensaje = `¿Confirmas que entregaste "${canje.recompensa.nombre}" a ${canje.nombreHijo}?`;
+    const ejecutar = async () => {
+      try {
+        await confirmarEntrega(canje.idCanje);
+        if (Platform.OS === 'web') window.alert('¡Entrega registrada correctamente!');
+        else Alert.alert('¡Listo!', 'La entrega fue registrada correctamente.');
+        await cargarEntregas();
+      } catch (e) {
+        if (Platform.OS === 'web') window.alert(mensajeError(e));
+        else Alert.alert('Error', mensajeError(e));
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      if (window.confirm(mensaje)) ejecutar();
+      return;
+    }
+    Alert.alert('Confirmar entrega', mensaje, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Sí, entregar', onPress: ejecutar }
+    ]);
+  };
+
   return (
     <View style={estilos.pantalla}>
       <FlatList
@@ -88,7 +146,12 @@ export default function RecompensasScreen() {
         keyExtractor={(r) => String(r.idRecompensa)}
         refreshControl={<RefreshControl refreshing={cargando} onRefresh={cargar} />}
         contentContainerStyle={{ padding: 16 }}
-        ListHeaderComponent={<Boton titulo="+ Nueva recompensa" onPress={abrirNueva} style={{ marginBottom: 16 }} />}
+        ListHeaderComponent={
+          <View style={[estilos.fila, { justifyContent: 'space-between', marginBottom: 16 }]}>
+            <Boton titulo="+ Nueva recompensa" onPress={abrirNueva} style={{ flex: 1, marginRight: 8 }} />
+            <Boton titulo="Entregas" variante="secundario" onPress={abrirEntregas} />
+          </View>
+        }
         ListEmptyComponent={!cargando && <Text style={estilos.vacio}>Aún no hay recompensas.</Text>}
         renderItem={({ item: r }) => (
           <Tarjeta>
@@ -110,6 +173,34 @@ export default function RecompensasScreen() {
           </Tarjeta>
         )}
       />
+
+      {/* Modal de entregas pendientes */}
+      <Modal visible={entregasVisible} animationType="slide" transparent onRequestClose={() => setEntregasVisible(false)}>
+        <View style={estilos.fondoModal}>
+          <View style={[estilos.modal, { maxHeight: '85%' }]}>
+            <View style={[estilos.fila, { justifyContent: 'space-between', marginBottom: 12 }]}>
+              <Text style={estilos.tituloModal}>Entregas pendientes</Text>
+              <Boton titulo="Cerrar" variante="secundario" onPress={() => setEntregasVisible(false)} />
+            </View>
+            <FlatList
+              data={entregas}
+              keyExtractor={(item) => String(item.idCanje)}
+              refreshing={cargandoEntregas}
+              onRefresh={cargarEntregas}
+              ListEmptyComponent={!cargandoEntregas && <Text style={estilos.vacio}>¡Todo al día! No hay entregas pendientes.</Text>}
+              renderItem={({ item }) => (
+                <Tarjeta>
+                  <Text style={estilos.nombre}>{item.recompensa.nombre}</Text>
+                  <Text style={estilos.desc}>Para: {item.nombreHijo}</Text>
+                  <Text style={estilos.costo}>{item.puntosGastados} puntos</Text>
+                  <Text style={estilos.pendiente}>Pendiente de entrega</Text>
+                  <Boton titulo="Marcar como entregada" onPress={() => marcarEntregada(item)} style={{ marginTop: 12 }} />
+                </Tarjeta>
+              )}
+            />
+          </View>
+        </View>
+      </Modal>
 
       <Modal visible={modal} animationType="slide" transparent onRequestClose={() => setModal(false)}>
         <View style={estilos.fondoModal}>
@@ -138,6 +229,7 @@ const estilos = StyleSheet.create({
   nombre: { fontSize: 17, fontWeight: '700', color: COLORES.texto },
   desc: { color: COLORES.suave, marginTop: 2, fontSize: 13 },
   costo: { color: COLORES.primario, fontWeight: '700', marginTop: 6 },
+  pendiente: { color: '#D97706', fontWeight: '700', marginTop: 6 },
   vacio: { textAlign: 'center', color: COLORES.suave, marginTop: 32 },
   fondoModal: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
   modal: { backgroundColor: '#fff', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20 },

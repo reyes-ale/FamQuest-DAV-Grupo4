@@ -269,11 +269,14 @@ const cambiarEstadoTarea = async (req, res, next) => {
 
         const tarea = resultado.rows[0];
 
-        // Validar que el cambio de estado sea permitido.
-        if (estado === 'EN_REVISION' && tarea.estado !== 'PENDIENTE') {
+        // cambio de estado PERMITIDO
+       if (
+                estado === 'EN_REVISION' &&
+                !['PENDIENTE', 'RECHAZADA'].includes(tarea.estado)
+            ) {
             await client.query('ROLLBACK');
             return res.status(400).json({
-                mensaje: 'Solo se pueden enviar a revisión tareas pendientes'
+                mensaje: 'Solo se pueden enviar a revisión tareas pendientes o rechazadas'
             });
         }
 
@@ -321,10 +324,11 @@ const cambiarEstadoTarea = async (req, res, next) => {
         if (estado === 'EN_REVISION') {
             actualizacion = await client.query(
                 `UPDATE tareas
-                 SET estado = $1,
-                     evidencia = $2
-                 WHERE id_tarea = $3
-                 RETURNING *`,
+                SET estado = $1,
+                    evidencia = $2,
+                    comentario = NULL
+                WHERE id_tarea = $3
+                RETURNING *`,
                 [estado, evidencia.trim(), idTarea]
             );
         } else if (estado === 'RECHAZADA') {
