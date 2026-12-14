@@ -28,6 +28,10 @@ const swaggerDocument = YAML.load(
   path.resolve(__dirname, '../../../docs/FamQuestAPI.yaml')
 );
 
+swaggerDocument.servers = [
+  { url: `http://localhost:${PORT}/famquest/v1` }
+];
+
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
 

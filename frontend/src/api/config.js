@@ -1,4 +1,4 @@
-export const IP_COMPUTADORA = '192.168.0.100';
+export const IP_COMPUTADORA = 'localhost';
 
 const base = (puerto) => `http://${IP_COMPUTADORA}:${puerto}/famquest/v1`;
 

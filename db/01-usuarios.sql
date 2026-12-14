@@ -1,3 +1,4 @@
+\connect usuarios_db
 -- tabla Usuarios
 
 CREATE TABLE IF NOT EXISTS usuarios (

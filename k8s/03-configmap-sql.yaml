@@ -18,9 +18,7 @@ data:
     -- db recompensas
     CREATE DATABASE recompensas_db;
   01-usuarios.sql: |
-    -- FAMQUEST - BASE DE DATOS DEL SERVICIO USUARIOS
     \connect usuarios_db
-
     -- tabla Usuarios
 
     CREATE TABLE IF NOT EXISTS usuarios (
